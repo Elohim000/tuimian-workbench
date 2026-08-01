@@ -52,7 +52,7 @@
 前往 [Releases](https://github.com/Elohim000/tuimian-workbench/releases/latest) 下载：
 
 ```text
-tuimian-workbench-setup-1.2.0.exe
+tuimian-workbench-setup-1.2.1.exe
 ```
 
 运行安装程序并选择安装位置即可。应用使用独立桌面窗口，不显示浏览器地址栏；无需安装 Python、Node.js 或 SQLite。
@@ -140,7 +140,7 @@ npm.cmd run build
 构建结果位于：
 
 ```text
-installer/output/推免申请工作台-Setup-1.2.0.exe
+installer/output/推免申请工作台-Setup-1.2.1.exe
 ```
 
 ## 项目结构

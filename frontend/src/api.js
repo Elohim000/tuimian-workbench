@@ -1,3 +1,16 @@
+function errorMessage(payload, status) {
+  if (typeof payload.detail === 'string') return payload.detail
+  if (Array.isArray(payload.detail)) {
+    const messages = payload.detail
+      .map((item) => item?.msg || item?.message)
+      .filter(Boolean)
+      .map((message) => message.replace(/^Value error,\s*/i, ''))
+    if (messages.length) return [...new Set(messages)].join('；')
+  }
+  if (typeof payload.message === 'string') return payload.message
+  return `请求失败（${status}）`
+}
+
 async function request(path, options = {}) {
   const isForm = options.body instanceof FormData
   const response = await fetch(path, {
@@ -6,7 +19,7 @@ async function request(path, options = {}) {
   })
   if (response.status === 204) return null
   const payload = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(payload.detail || payload.message || `请求失败（${response.status}）`)
+  if (!response.ok) throw new Error(errorMessage(payload, response.status))
   return payload
 }
 

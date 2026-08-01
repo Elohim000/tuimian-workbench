@@ -1,5 +1,5 @@
 #define MyAppName "推免申请工作台"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "推免申请工作台"
 #define MyAppExeName "推免申请工作台.exe"
 

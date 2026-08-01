@@ -14,11 +14,12 @@ const activeSection = ref('basic')
 const showLeaveConfirm = ref(false)
 let pendingNavigation = null
 let sectionObserver = null
-const form = reactive({
-  name: '', phone: '', email: '', university: '', college: '', major: '', grade: '', graduation_year: '',
-  gpa: '', gpa_scale: '', rank: '', cohort_size: '', cet4: '', cet6: '', ielts: '', toefl: '',
-  target_major: '', target_direction: '', target_region: '', research: '', competitions: '', honors: '',
-})
+const editableFields = [
+  'name', 'phone', 'email', 'university', 'college', 'major', 'grade', 'graduation_year',
+  'gpa', 'gpa_scale', 'rank', 'cohort_size', 'cet4', 'cet6', 'ielts', 'toefl',
+  'target_major', 'target_direction', 'target_region', 'research', 'competitions', 'honors',
+]
+const form = reactive(Object.fromEntries(editableFields.map((key) => [key, ''])))
 
 const sections = [
   { id: 'basic', number: '01', title: '基础信息', icon: GraduationCap },
@@ -29,7 +30,8 @@ const sections = [
 ]
 const fieldLabels = { name: '姓名', phone: '手机号', email: '邮箱', university: '本科学校', college: '学院', major: '专业', grade: '年级', graduation_year: '毕业年份', gpa: 'GPA', rank: '专业排名', cet6: 'CET-6', target_major: '目标专业', target_direction: '研究方向', research: '科研经历' }
 const completenessFields = Object.keys(fieldLabels)
-const currentSnapshot = computed(() => JSON.stringify(Object.fromEntries(Object.keys(form).filter((key) => key !== 'updated_at').map((key) => [key, form[key]]))))
+const editablePayload = () => Object.fromEntries(editableFields.map((key) => [key, form[key]]))
+const currentSnapshot = computed(() => JSON.stringify(editablePayload()))
 const dirty = computed(() => loaded.value && savedSnapshot.value !== currentSnapshot.value)
 const completeness = computed(() => Math.round(completenessFields.filter((key) => String(form[key] || '').trim()).length / completenessFields.length * 100))
 const missingFields = computed(() => completenessFields.filter((key) => !String(form[key] || '').trim()).map((key) => fieldLabels[key]))
@@ -41,7 +43,7 @@ async function load() {
 
 async function save() {
   saving.value = true
-  try { Object.assign(form, await api.put('/api/profile', form)); savedSnapshot.value = currentSnapshot.value; workspace.notify('个人档案已保存') }
+  try { Object.assign(form, await api.put('/api/profile', editablePayload())); savedSnapshot.value = currentSnapshot.value; workspace.notify('个人档案已保存') }
   catch (error) { workspace.notify(error.message, 'error') }
   finally { saving.value = false }
 }
