@@ -72,7 +72,7 @@ onMounted(loadNotices)
 <template>
   <section class="notices-page page-enter">
     <div class="section-intro">
-      <div><p>从公开通知中筛选机会，先收藏观察，再决定是否正式加入申请。</p><span>当前结果 {{ total }} 条 · 信息请以高校官网为准</span></div>
+      <div><p>聚合公开通知到本地筛选，不经过广告详情页。</p><span>当前结果 {{ total }} 条 · “通知原文”直达发布来源，信息请以原文为准</span></div>
       <button class="outline-button" type="button" :disabled="workspace.loading" @click="sync"><RefreshCw :size="16" :class="{ spinning: workspace.loading }" />{{ workspace.loading ? '同步中' : '同步通知' }}</button>
     </div>
 
@@ -96,7 +96,7 @@ onMounted(loadNotices)
           <td><span class="discipline-tag">{{ notice.discipline }}</span></td>
           <td>{{ formatDate(notice.deadline) }}</td>
           <td><span class="deadline-pill">{{ noticeDeadlineMeta(notice.deadline).label }}</span></td>
-          <td><div class="table-actions"><button type="button" :class="{ active: notice.is_favorite }" :disabled="favoriteId === notice.id" title="收藏" @click="toggleFavorite(notice)"><Star :size="15" :fill="notice.is_favorite ? 'currentColor' : 'none'" /></button><a v-if="notice.source_url" :href="notice.source_url" target="_blank" rel="noopener" title="官网原文"><ArrowUpRight :size="15" /></a><button type="button" :disabled="notice.is_applied || addingId === notice.id" title="加入申请" @click="addApplication(notice)"><BookmarkPlus :size="15" />{{ notice.is_applied ? '已加入' : '加入' }}</button></div></td>
+          <td><div class="table-actions"><button type="button" :class="{ active: notice.is_favorite }" :disabled="favoriteId === notice.id" title="收藏" @click="toggleFavorite(notice)"><Star :size="15" :fill="notice.is_favorite ? 'currentColor' : 'none'" /></button><a v-if="notice.source_url" :href="notice.source_url" target="_blank" rel="noopener noreferrer" title="通知原文"><ArrowUpRight :size="15" /></a><button type="button" :disabled="notice.is_applied || addingId === notice.id" title="加入申请" @click="addApplication(notice)"><BookmarkPlus :size="15" />{{ notice.is_applied ? '已加入' : '加入' }}</button></div></td>
         </tr></tbody>
       </table>
     </div>

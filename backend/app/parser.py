@@ -1,5 +1,7 @@
 import hashlib
+import html
 import re
+from collections.abc import Mapping
 from datetime import date, datetime
 from urllib.parse import urlparse
 
@@ -64,6 +66,110 @@ def parse_notice_markdown(markdown: str, discipline: str) -> list[dict]:
                 "source_url": valid_url,
                 "is_expired": int(expired),
                 "synced_at": datetime.now().isoformat(timespec="seconds"),
+            }
+        )
+    return notices
+
+
+XINGKE_TAG_DISCIPLINES = {
+    "医学": "医农类",
+    "经管": "经管类",
+    "文学": "文法类",
+    "法学": "文法类",
+    "设计": "文法类",
+    "体育": "文法类",
+}
+
+MEDICINE_AGRICULTURE_KEYWORDS = (
+    "医学", "医院", "临床", "口腔", "护理", "药学", "中药", "公共卫生", "兽医",
+    "农学", "农业", "作物", "园艺", "植物保护", "林学", "畜牧", "水产",
+)
+ECONOMICS_MANAGEMENT_KEYWORDS = (
+    "经济", "金融", "会计", "工商管理", "管理学", "管理科学", "公共管理", "旅游管理",
+    "审计", "财政", "税务", "保险", "国际商务", "资产评估",
+)
+HUMANITIES_LAW_KEYWORDS = (
+    "文学", "语言", "外国语", "新闻", "传播", "法学", "法律", "哲学", "历史",
+    "教育学", "社会学", "政治学", "马克思", "艺术", "设计", "音乐", "体育",
+)
+
+
+def clean_notice_text(value) -> str:
+    text = html.unescape(str(value or ""))
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def classify_xingke_discipline(item: Mapping) -> str:
+    category_tag = clean_notice_text(item.get("category_tag"))
+    if category_tag in XINGKE_TAG_DISCIPLINES:
+        return XINGKE_TAG_DISCIPLINES[category_tag]
+    if category_tag and category_tag not in {"其它", "院校信息"}:
+        return "理工类"
+
+    disciplines = item.get("disciplines")
+    if isinstance(disciplines, list):
+        discipline_text = " ".join(clean_notice_text(value) for value in disciplines)
+    else:
+        discipline_text = clean_notice_text(disciplines)
+    searchable = " ".join(
+        [
+            discipline_text,
+            clean_notice_text(item.get("subject")),
+            clean_notice_text(item.get("major")),
+            clean_notice_text(item.get("department")),
+            clean_notice_text(item.get("title")),
+        ]
+    )
+    if any(keyword in searchable for keyword in MEDICINE_AGRICULTURE_KEYWORDS):
+        return "医农类"
+    if any(keyword in searchable for keyword in ECONOMICS_MANAGEMENT_KEYWORDS):
+        return "经管类"
+    if any(keyword in searchable for keyword in HUMANITIES_LAW_KEYWORDS):
+        return "文法类"
+    return "理工类"
+
+
+def parse_xingke_payload(payload, synced_at: str | None = None) -> list[dict]:
+    """Convert Xingke's public JSON payload into the local notice schema."""
+    raw_items = payload.get("items") if isinstance(payload, Mapping) else payload
+    if not isinstance(raw_items, list):
+        raise ValueError("星刻保研网数据格式已变化")
+
+    timestamp = synced_at or datetime.now().isoformat(timespec="seconds")
+    notices: list[dict] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        if not isinstance(item, Mapping):
+            continue
+        school = clean_notice_text(item.get("school"))
+        title = clean_notice_text(item.get("title"))
+        if not school or not title:
+            continue
+
+        discipline = classify_xingke_discipline(item)
+        candidate_url = clean_notice_text(item.get("url"))
+        source_url = candidate_url if urlparse(candidate_url).scheme in {"http", "https"} else ""
+        deadline_raw = clean_notice_text(item.get("signup_end") or item.get("signup_end_text"))
+        deadline, normalized_text, expired = normalize_deadline(deadline_raw)
+        deadline_text = clean_notice_text(item.get("signup_end_text")) or normalized_text
+        key = source_key(discipline, school, title, source_url)
+        if key in seen:
+            continue
+        seen.add(key)
+        notices.append(
+            {
+                "source_key": key,
+                "discipline": discipline,
+                "deadline": deadline,
+                "deadline_text": deadline_text,
+                "school": school,
+                "title": title,
+                # Use the original publisher URL, never Xingke's detail/ad page.
+                "source_url": source_url,
+                "source_provider": "xingke",
+                "is_expired": int(expired),
+                "synced_at": timestamp,
             }
         )
     return notices

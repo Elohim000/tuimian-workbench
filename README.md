@@ -42,8 +42,9 @@
 - 使用时间线、状态看板和详情抽屉推进申请；
 - 集中查看今日、三日内、七日内、日期未确认和逾期事项；
 - 维护手机号、邮箱、GPA、排名、英语成绩和目标方向；
-- 上传 PDF、Word、Excel、图片和 ZIP，保留材料历史版本；
-- 点击文件名使用本机默认程序打开，或在资源管理器中定位；
+- 上传 PDF、Word、Excel、文本、图片和 ZIP，保留材料历史版本；
+- 在内置文档工作区预览 PDF、DOCX、表格、文本和图片；
+- 旧版 DOC、XLS 和 ZIP 可继续使用本机默认程序打开或在资源管理器中定位；
 - 备份和恢复 SQLite 数据库及所有上传材料；
 - 通知同步暂时失败时继续使用已经载入的本地数据。
 
@@ -52,7 +53,7 @@
 前往 [Releases](https://github.com/Elohim000/tuimian-workbench/releases/latest) 下载：
 
 ```text
-tuimian-workbench-setup-1.2.1.exe
+tuimian-workbench-setup-1.3.0.exe
 ```
 
 运行安装程序并选择安装位置即可。应用使用独立桌面窗口，不显示浏览器地址栏；无需安装 Python、Node.js 或 SQLite。
@@ -86,6 +87,7 @@ tuimian-workbench-setup-1.2.1.exe
 |---|---|
 | 桌面窗口 | pywebview |
 | 前端 | Vue 3、Pinia、Vue Router、Vite |
+| 文档工作区 | PDF.js、docx-preview、SheetJS CE |
 | 后端 | FastAPI、Uvicorn、Pydantic |
 | 数据库 | SQLite |
 | 桌面构建 | PyInstaller |
@@ -140,7 +142,7 @@ npm.cmd run build
 构建结果位于：
 
 ```text
-installer/output/推免申请工作台-Setup-1.2.1.exe
+installer/output/tuimian-workbench-setup-1.3.0.exe
 ```
 
 ## 项目结构
@@ -165,11 +167,11 @@ tuimian-workbench/
 
 ## 数据来源
 
-- 推免通知数据：[shenyanpai/awesome-summer-camp-2026](https://github.com/shenyanpai/awesome-summer-camp-2026)
+- 推免通知聚合数据：[星刻保研网](https://xingkebaoyan.com/index.html)。应用只读取其公开结构化数据，通知入口保留原始发布链接，不跳转聚合站详情页。
 - 产品参考：[BlairCode/baoyan_workbench](https://github.com/BlairCode/baoyan_workbench)
 - 霞鹜文楷：[lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai)
 - Noto Sans CJK：[notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)
 
 ## License
 
-项目源码使用 [MIT License](./LICENSE)。随项目分发的字体分别遵循其目录中的 SIL Open Font License 1.1。
+项目源码使用 [MIT License](./LICENSE)。随项目分发的字体分别遵循其目录中的 SIL Open Font License 1.1；文档工作区依赖的开源声明见 [`licenses/THIRD_PARTY_NOTICES.md`](./licenses/THIRD_PARTY_NOTICES.md)。

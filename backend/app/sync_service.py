@@ -1,46 +1,62 @@
-import asyncio
+import json
 
 import httpx
 
-from .config import SOURCES
+from .config import (
+    MAX_NOTICE_SOURCE_BYTES,
+    NOTICE_SOURCE_ID,
+    NOTICE_SOURCE_NAME,
+    NOTICE_SOURCE_URL,
+)
 from .db import log_sync, upsert_notices
-from .parser import parse_notice_markdown
+from .parser import parse_xingke_payload
 
 
-async def _fetch_source(client: httpx.AsyncClient, discipline: str, url: str) -> tuple[str, list[dict], str | None]:
-    try:
-        response = await client.get(url)
-        response.raise_for_status()
-        return discipline, parse_notice_markdown(response.text, discipline), None
-    except Exception as exc:  # 网络层必须允许部分失败
-        return discipline, [], str(exc)
+async def _download_payload() -> dict:
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "TuimianWorkbench/1.3 (public notice sync)",
+    }
+    timeout = httpx.Timeout(60.0, connect=15.0)
+    async with httpx.AsyncClient(headers=headers, timeout=timeout, follow_redirects=True) as client:
+        async with client.stream("GET", NOTICE_SOURCE_URL) as response:
+            response.raise_for_status()
+            content_length = int(response.headers.get("content-length", 0) or 0)
+            if content_length > MAX_NOTICE_SOURCE_BYTES:
+                raise ValueError("远端通知数据超出安全大小限制")
+            chunks: list[bytes] = []
+            received = 0
+            async for chunk in response.aiter_bytes():
+                received += len(chunk)
+                if received > MAX_NOTICE_SOURCE_BYTES:
+                    raise ValueError("远端通知数据超出安全大小限制")
+                chunks.append(chunk)
+    return json.loads(b"".join(chunks).decode("utf-8-sig"))
 
 
 async def sync_all_sources() -> dict:
-    headers = {"User-Agent": "BaoyanAssistant/1.0 (+local course demo)"}
-    timeout = httpx.Timeout(20.0, connect=10.0)
-    async with httpx.AsyncClient(headers=headers, timeout=timeout, follow_redirects=True) as client:
-        results = await asyncio.gather(
-            *[_fetch_source(client, discipline, url) for discipline, url in SOURCES.items()]
-        )
+    try:
+        payload = await _download_payload()
+        notices = parse_xingke_payload(payload)
+        if not notices:
+            raise ValueError("没有解析到有效通知")
+    except Exception as exc:
+        detail = f"{type(exc).__name__}: {exc}"[:1000]
+        log_sync("failed", NOTICE_SOURCE_ID, 0, detail)
+        raise RuntimeError("同步失败，已继续使用本地通知；请稍后重试") from exc
 
-    all_notices: list[dict] = []
-    errors: list[str] = []
-    source_counts: dict[str, int] = {}
-    for discipline, notices, error in results:
-        source_counts[discipline] = len(notices)
-        all_notices.extend(notices)
-        if error:
-            errors.append(f"{discipline}: {error}")
-
-    if not all_notices:
-        message = "；".join(errors) or "没有解析到有效通知"
-        log_sync("failed", "github", 0, message[:1000])
-        raise RuntimeError("同步失败，正在继续使用本地缓存")
-
-    count = upsert_notices(all_notices)
-    status = "partial" if errors else "success"
-    message = "；".join(errors)[:1000] if errors else "四个学科数据源同步成功"
-    log_sync(status, "github", count, message)
-    return {"status": status, "item_count": count, "source_counts": source_counts, "message": message}
+    count = upsert_notices(notices)
+    source_counts = {discipline: 0 for discipline in ("理工类", "经管类", "文法类", "医农类")}
+    for notice in notices:
+        source_counts[notice["discipline"]] += 1
+    message = f"已从{NOTICE_SOURCE_NAME}整理 {count} 条公开通知"
+    log_sync("success", NOTICE_SOURCE_ID, count, message)
+    return {
+        "status": "success",
+        "source": NOTICE_SOURCE_ID,
+        "source_name": NOTICE_SOURCE_NAME,
+        "item_count": count,
+        "source_counts": source_counts,
+        "message": message,
+    }
 

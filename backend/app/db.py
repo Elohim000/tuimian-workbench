@@ -43,6 +43,7 @@ def init_db() -> None:
                 school text not null,
                 title text not null,
                 source_url text not null default '',
+                source_provider text not null default 'legacy',
                 is_expired integer not null default 0,
                 is_demo integer not null default 0,
                 synced_at text not null
@@ -134,6 +135,9 @@ def init_db() -> None:
         notice_columns = {row[1] for row in conn.execute("pragma table_info(notices)").fetchall()}
         if "is_demo" not in notice_columns:
             conn.execute("alter table notices add column is_demo integer not null default 0")
+        if "source_provider" not in notice_columns:
+            conn.execute("alter table notices add column source_provider text not null default 'legacy'")
+            conn.execute("update notices set source_provider = case when is_demo = 1 then 'snapshot' else 'github' end")
         profile_columns = {row[1] for row in conn.execute("pragma table_info(profile)").fetchall()}
         if "phone" not in profile_columns:
             conn.execute("alter table profile add column phone text not null default ''")
@@ -151,7 +155,10 @@ def init_db() -> None:
         else:
             for item in SNAPSHOT_NOTICES:
                 key = source_key(item["discipline"], item["school"], item["title"], item["source_url"])
-                conn.execute("update notices set is_demo = 1 where source_key = ?", (key,))
+                conn.execute(
+                    "update notices set is_demo = 1, source_provider = 'snapshot' where source_key = ?",
+                    (key,),
+                )
 
 
 def seed_snapshot(conn: sqlite3.Connection) -> None:
@@ -166,11 +173,12 @@ def seed_snapshot(conn: sqlite3.Connection) -> None:
         )
         seeded["is_expired"] = 0
         seeded["is_demo"] = 1
+        seeded["source_provider"] = "snapshot"
         seeded["synced_at"] = now_text()
         conn.execute(
             """insert or ignore into notices
-            (source_key, discipline, deadline, deadline_text, school, title, source_url, is_expired, is_demo, synced_at)
-            values (:source_key, :discipline, :deadline, :deadline_text, :school, :title, :source_url, :is_expired, :is_demo, :synced_at)""",
+            (source_key, discipline, deadline, deadline_text, school, title, source_url, source_provider, is_expired, is_demo, synced_at)
+            values (:source_key, :discipline, :deadline, :deadline_text, :school, :title, :source_url, :source_provider, :is_expired, :is_demo, :synced_at)""",
             seeded,
         )
     conn.execute(
@@ -184,11 +192,12 @@ def upsert_notices(notices: list[dict]) -> int:
         conn.execute("delete from notices where is_demo = 1")
         for notice in notices:
             notice["is_demo"] = 0
+            notice.setdefault("source_provider", "unknown")
             conn.execute(
                 """
                 insert into notices
-                (source_key, discipline, deadline, deadline_text, school, title, source_url, is_expired, is_demo, synced_at)
-                values (:source_key, :discipline, :deadline, :deadline_text, :school, :title, :source_url, :is_expired, :is_demo, :synced_at)
+                (source_key, discipline, deadline, deadline_text, school, title, source_url, source_provider, is_expired, is_demo, synced_at)
+                values (:source_key, :discipline, :deadline, :deadline_text, :school, :title, :source_url, :source_provider, :is_expired, :is_demo, :synced_at)
                 on conflict(source_key) do update set
                     discipline=excluded.discipline,
                     deadline=excluded.deadline,
@@ -196,11 +205,28 @@ def upsert_notices(notices: list[dict]) -> int:
                     school=excluded.school,
                     title=excluded.title,
                     source_url=excluded.source_url,
+                    source_provider=excluded.source_provider,
                     is_expired=excluded.is_expired,
                     is_demo=excluded.is_demo,
                     synced_at=excluded.synced_at
                 """,
                 notice,
+            )
+        providers = {notice["source_provider"] for notice in notices}
+        sync_times = {notice["synced_at"] for notice in notices}
+        if providers == {"xingke"} and len(sync_times) == 1:
+            # Drop stale source rows only when they are not part of the user's workflow.
+            # Favorites and applications deliberately keep their historical notice.
+            protected = """
+                and not exists (select 1 from notice_favorites f where f.notice_id = notices.id)
+                and not exists (select 1 from applications a where a.notice_id = notices.id)
+            """
+            conn.execute(
+                f"delete from notices where source_provider = 'xingke' and synced_at <> ? {protected}",
+                (next(iter(sync_times)),),
+            )
+            conn.execute(
+                f"delete from notices where source_provider in ('github', 'legacy') {protected}"
             )
         return len(notices)
 

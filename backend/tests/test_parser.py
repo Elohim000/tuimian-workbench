@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from app.parser import normalize_deadline, parse_notice_markdown
+from app.parser import classify_xingke_discipline, normalize_deadline, parse_notice_markdown, parse_xingke_payload
 
 
 def test_parse_three_column_markdown_with_and_without_outer_pipes():
@@ -37,3 +37,55 @@ def test_unknown_and_invalid_deadlines_are_normalized():
         assert value is None
         assert text == "未确认"
         assert expired is False
+
+
+def test_parse_xingke_payload_uses_original_url_and_maps_disciplines():
+    payload = {
+        "items": [
+            {
+                "id": 101,
+                "school": "上海交通大学",
+                "department": "医学院附属医院",
+                "title": " 2027 年优秀本科生研习营报名通知 ",
+                "category_tag": "医学",
+                "signup_end": "2026-08-21",
+                "signup_end_text": "2026年8月21日 12:00",
+                "url": "https://hospital.example.edu/notice/101",
+                "disciplines": [],
+            },
+            {
+                "id": 102,
+                "school": "测试大学",
+                "department": "商学院",
+                "title": "金融硕士预推免通知",
+                "category_tag": "其它",
+                "signup_end": "",
+                "url": "javascript:alert(1)",
+                "disciplines": ["金融"],
+            },
+        ]
+    }
+
+    result = parse_xingke_payload(payload, synced_at="2026-08-01T10:00:00")
+
+    assert len(result) == 2
+    assert result[0]["discipline"] == "医农类"
+    assert result[0]["deadline"] == "2026-08-21"
+    assert result[0]["deadline_text"] == "2026年8月21日 12:00"
+    assert result[0]["source_url"] == "https://hospital.example.edu/notice/101"
+    assert result[0]["source_provider"] == "xingke"
+    assert result[0]["synced_at"] == "2026-08-01T10:00:00"
+    assert result[1]["discipline"] == "经管类"
+    assert result[1]["source_url"] == ""
+
+
+def test_xingke_payload_validation_and_tag_fallbacks():
+    assert classify_xingke_discipline({"category_tag": "计算机电子"}) == "理工类"
+    assert classify_xingke_discipline({"category_tag": "法学"}) == "文法类"
+    assert classify_xingke_discipline({"category_tag": "其它", "major": "农学"}) == "医农类"
+    try:
+        parse_xingke_payload({"unexpected": []})
+    except ValueError as exc:
+        assert "格式已变化" in str(exc)
+    else:
+        raise AssertionError("invalid payload should fail")

@@ -36,7 +36,7 @@ const dayMeta = noticeDeadlineMeta
           <h3>{{ notice.school }}</h3>
           <p>{{ notice.title }}</p>
           <div class="notice-actions">
-            <div><a v-if="notice.source_url" :href="notice.source_url" target="_blank" rel="noopener noreferrer" class="text-link">官网原文 <ArrowUpRight :size="15" /></a><span v-else class="muted-link"><CalendarClock :size="15" /> 来源未确认</span><small>同步于 {{ formatDate(notice.synced_at) }}</small></div>
+            <div><a v-if="notice.source_url" :href="notice.source_url" target="_blank" rel="noopener noreferrer" class="text-link">通知原文 <ArrowUpRight :size="15" /></a><span v-else class="muted-link"><CalendarClock :size="15" /> 来源未确认</span><small>同步于 {{ formatDate(notice.synced_at) }}</small></div>
             <button type="button" class="bookmark-button" :disabled="addingId === notice.id || notice.is_applied" @click="$emit('add', notice)">
               <BookmarkPlus :size="16" /> {{ notice.is_applied ? '已加入' : addingId === notice.id ? '加入中' : '加入申请' }}
             </button>

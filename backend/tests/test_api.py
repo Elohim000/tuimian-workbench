@@ -103,6 +103,23 @@ def test_core_api_flow(tmp_path, monkeypatch):
         )
         assert invalid_file.status_code == 415
 
+        text_material = client.post(
+            "/api/materials",
+            json={"name": "内部编辑测试材料", "status": "准备中", "note": ""},
+        )
+        assert text_material.status_code == 201
+        text_material_id = text_material.json()["id"]
+        text_upload = client.post(
+            f"/api/materials/{text_material_id}/files",
+            files={"file": ("个人陈述.md", "初稿内容".encode(), "text/markdown")},
+        )
+        assert text_upload.status_code == 201
+        text_file_id = text_upload.json()["id"]
+        inline_content = client.get(f"/api/material-files/{text_file_id}/content")
+        assert inline_content.status_code == 200
+        assert inline_content.content.decode() == "初稿内容"
+        assert inline_content.headers["content-disposition"].startswith("inline")
+
         second_upload = client.post(
             f"/api/materials/{material_id}/files",
             files={"file": ("个人简历-v1.pdf", b"%PDF-1.4 updated resume", "application/pdf")},

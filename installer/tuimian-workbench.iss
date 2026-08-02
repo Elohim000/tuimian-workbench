@@ -1,5 +1,5 @@
 #define MyAppName "推免申请工作台"
-#define MyAppVersion "1.2.1"
+#define MyAppVersion "1.3.0"
 #define MyAppPublisher "推免申请工作台"
 #define MyAppExeName "推免申请工作台.exe"
 
@@ -13,7 +13,7 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=output
-OutputBaseFilename=推免申请工作台-Setup-{#MyAppVersion}
+OutputBaseFilename=tuimian-workbench-setup-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
