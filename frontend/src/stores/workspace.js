@@ -26,6 +26,7 @@ export const useWorkspaceStore = defineStore('workspace', {
         this.sync = await api.get('/api/sync/status')
         return result
       } catch (error) {
+        try { this.sync = await api.get('/api/sync/status') } catch { /* 保留原错误 */ }
         this.notify(error.message, 'error')
         throw error
       } finally {

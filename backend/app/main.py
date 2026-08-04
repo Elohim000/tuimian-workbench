@@ -51,7 +51,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="推免申请工作台 API", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="推免申请工作台 API", version="1.3.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -446,6 +446,18 @@ async def upload_material_file(material_id: int, file: UploadFile = File(...)):
 def download_material_file(file_id: int):
     item, path = material_file_or_404(file_id)
     return FileResponse(path, media_type=item["mime_type"], filename=item["original_name"])
+
+
+@app.get("/api/material-files/{file_id}/content")
+def view_material_file(file_id: int):
+    item, path = material_file_or_404(file_id)
+    return FileResponse(
+        path,
+        media_type=item["mime_type"],
+        filename=item["original_name"],
+        content_disposition_type="inline",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @app.post("/api/material-files/{file_id}/open")

@@ -1,20 +1,70 @@
+# Python caches and local environments
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
 .venv/
-backend/data/
+venv/
+
+# Frontend dependencies and generated bundles
 frontend/node_modules/
 frontend/dist/
-*.log
+node_modules/
+
+# Runtime data (may contain personal profiles and uploaded materials)
+backend/data/
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Build, installer, and release artifacts
 build/
 dist/
+output/
 installer/output/
 installer/smoke-install/
+*.exe
+*.msi
+*.zip
+*.spec.bak
+
+# Local test and automation artifacts
 backend/screenshot-data/
-output/
 .playwright-cli/
 .superpowers/
 assets/app-icon-preview.jpg
-*.spec.bak
-*.zip
-*.exe
+
+# Agent, IDE, and editor-specific configuration
+.agents/
+.codex/
+.claude/
+.cursor/
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+~$*
+
+# Secrets and machine-local configuration
+.env
+.env.*
+!.env.example
+.npmrc
+*.local
+
+# Logs, temporary files, and operating-system metadata
+*.log
+*.tmp
+*.temp
+*.bak
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Keep repository assets such as assets/, licenses/, and 演示截图/ tracked.

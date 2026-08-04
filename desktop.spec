@@ -7,7 +7,10 @@ a = Analysis(
     [str(project / "desktop.py")],
     pathex=[str(project / "backend")],
     binaries=[],
-    datas=[(str(project / "frontend" / "dist"), "frontend_dist")],
+    datas=[
+        (str(project / "frontend" / "dist"), "frontend_dist"),
+        (str(project / "licenses"), "licenses"),
+    ],
     hiddenimports=["webview.platforms.edgechromium"],
     hookspath=[],
     hooksconfig={},

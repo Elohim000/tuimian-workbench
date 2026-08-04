@@ -7,6 +7,20 @@ import { normalizeDate } from '../utils/date'
 
 const workspace = useWorkspaceStore()
 const dashboard = computed(() => workspace.dashboard)
+const syncState = computed(() => workspace.sync || dashboard.value?.sync)
+const isCombinedSync = computed(() => syncState.value?.source === 'combined')
+const syncHeadline = computed(() => {
+  if (syncState.value?.status === 'failed') return '本次同步未完成'
+  if (isCombinedSync.value && syncState.value?.status === 'success') return '公开通知已更新'
+  if (dashboard.value?.metrics.notices) return '已有本地通知可用'
+  return '等待首次同步'
+})
+const syncMessage = computed(() => {
+  if (syncState.value?.status === 'failed') return '网络暂时不可用，本地通知未受影响'
+  if (isCombinedSync.value && syncState.value?.status === 'success') return syncState.value.message || '双来源公开数据已整理至本地'
+  return '同步后可在本地筛选，原文直达发布来源'
+})
+const syncTime = computed(() => isCombinedSync.value ? syncState.value?.created_at?.replace('T', ' ') : null)
 const materialPercent = computed(() => {
   const metrics = dashboard.value?.metrics
   return metrics?.materials_total ? Math.round(metrics.materials_done / metrics.materials_total * 100) : 0
@@ -22,6 +36,12 @@ const actionGroups = computed(() => {
 })
 
 onMounted(() => workspace.loadDashboard().catch((e) => workspace.notify(e.message, 'error')))
+
+async function syncNotices() {
+  try { await workspace.syncNotices() }
+  catch { /* toast 已处理，仍刷新同步状态 */ }
+  await workspace.loadDashboard().catch(() => {})
+}
 </script>
 
 <template>
@@ -59,7 +79,13 @@ onMounted(() => workspace.loadDashboard().catch((e) => workspace.notify(e.messag
 
       <aside class="dashboard-aside">
         <article class="panel material-progress"><p class="eyebrow">材料进度</p><div class="progress-head"><FolderCheck :size="22" /><strong>{{ materialPercent }}%</strong></div><h3>通用材料完成度</h3><div class="progress-track"><span :style="{ width: `${materialPercent}%` }"></span></div><p>{{ dashboard.metrics.materials_done }} / {{ dashboard.metrics.materials_total }} 项已完成</p><RouterLink to="/materials">检查材料清单 <ArrowRight :size="15" /></RouterLink></article>
-        <article class="sync-card"><div><Newspaper :size="20" /><span>通知更新状态</span></div><strong>{{ dashboard.sync?.status === 'success' ? '通知已更新' : dashboard.metrics.notices ? '已有通知可用' : '等待首次同步' }}</strong><p>{{ dashboard.sync?.created_at?.replace('T', ' ') || '尚无同步记录' }}</p><button type="button" :disabled="workspace.loading" @click="workspace.syncNotices().then(() => workspace.loadDashboard()).catch(() => {})"><RefreshCw :size="15" :class="{ spinning: workspace.loading }" />{{ workspace.loading ? '同步中' : '立即同步' }}</button></article>
+        <article class="sync-card" :class="{ 'sync-card--warning': syncState?.status === 'failed' }">
+          <div><Newspaper :size="20" /><span>聚合数据 · 星刻 + GitHub</span></div>
+          <strong>{{ syncHeadline }}</strong>
+          <p>{{ syncMessage }}</p>
+          <small>{{ syncTime || '尚未使用新数据源同步' }} · 仅读取公开数据</small>
+          <button type="button" :disabled="workspace.loading" @click="syncNotices"><RefreshCw :size="15" :class="{ spinning: workspace.loading }" />{{ workspace.loading ? '正在整理通知' : '立即同步' }}</button>
+        </article>
       </aside>
     </div>
   </section>

@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Check, Download, FileCheck2, FolderOpen, History, Plus, Star, Trash2, Upload } from '@lucide/vue'
+import { Check, Download, ExternalLink, Eye, FileCheck2, FolderOpen, History, Plus, Star, Trash2, Upload } from '@lucide/vue'
 import { api } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
+import DocumentWorkspace from '../components/DocumentWorkspace.vue'
 import ModalShell from '../components/ModalShell.vue'
 import { useWorkspaceStore } from '../stores/workspace'
 
@@ -15,8 +16,9 @@ const uploadingId = ref(null)
 const actingFileId = ref(null)
 const draggingId = ref(null)
 const confirmation = ref(null)
+const selectedFile = ref(null)
 const draft = reactive({ name: '', status: '未准备', note: '' })
-const acceptTypes = '.pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip'
+const acceptTypes = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.zip'
 
 const done = computed(() => materials.value.filter((item) => item.status === '已完成').length)
 const percent = computed(() => materials.value.length ? Math.round(done.value / materials.value.length * 100) : 0)
@@ -120,15 +122,17 @@ onMounted(load)
         </div>
 
         <div class="file-versions">
-          <header><div><History :size="15" /><strong>文件版本</strong><span>{{ item.files?.length || 0 }}</span></div><small>点击文件名直接打开，或使用“定位”在资源管理器中选中</small></header>
+          <header><div><History :size="15" /><strong>文件版本</strong><span>{{ item.files?.length || 0 }}</span></div><small>点击文件名进入内置工作区；旧格式仍可使用系统应用打开</small></header>
           <div v-if="item.files?.length" class="version-list">
             <div v-for="file in item.files" :key="file.id" class="version-row" :class="{ current: file.is_current }">
               <div class="version-badge"><Star v-if="file.is_current" :size="14" fill="currentColor" /><span>{{ file.extension.replace('.', '').toUpperCase() }}</span></div>
               <div class="version-info">
-                <button type="button" class="file-name-button" :disabled="actingFileId === file.id" @click="fileAction(file, 'open', '已调用系统默认程序打开文件')">{{ file.original_name }}</button>
+                <button type="button" class="file-name-button" :disabled="actingFileId === file.id" @click="selectedFile = file">{{ file.original_name }}</button>
                 <p>{{ formatSize(file.size_bytes) }} · {{ formatTime(file.uploaded_at) }} <b v-if="file.is_current">当前版本</b></p>
               </div>
               <div class="version-actions">
+                <button type="button" title="在文档工作区中查看" @click="selectedFile = file"><Eye :size="15" /><span>查看</span></button>
+                <button type="button" title="使用系统默认应用打开" @click="fileAction(file, 'open', '已调用系统默认程序打开文件')"><ExternalLink :size="15" /><span>外部打开</span></button>
                 <button type="button" title="在资源管理器中定位" @click="fileAction(file, 'reveal', '已在资源管理器中定位文件')"><FolderOpen :size="15" /><span>定位</span></button>
                 <a :href="`/api/material-files/${file.id}/download`" title="下载文件"><Download :size="15" /><span>下载</span></a>
                 <button v-if="!file.is_current" type="button" title="设为当前版本" @click="fileAction(file, 'current', '已设为当前版本')"><Star :size="15" /><span>设为当前</span></button>
@@ -145,5 +149,6 @@ onMounted(load)
       <form class="modal-form" @submit.prevent="create"><label><span>材料名称 *</span><input v-model="draft.name" required placeholder="例如：个人陈述" /></label><label><span>准备状态</span><select v-model="draft.status"><option v-for="status in statuses" :key="status">{{ status }}</option></select></label><label><span>备注</span><textarea v-model="draft.note" rows="3" placeholder="记录版本、缺失项或更新时间"></textarea></label><div class="modal-actions"><button type="button" class="outline-button" @click="showModal = false">取消</button><button type="submit" class="primary-button">确认添加</button></div></form>
     </ModalShell>
     <ConfirmDialog v-if="confirmation" :title="confirmation.title" :message="confirmation.message" confirm-text="永久删除" danger :busy="actingFileId === confirmation.item.id" @cancel="confirmation = null" @confirm="confirmDelete" />
+    <DocumentWorkspace v-if="selectedFile" :file="selectedFile" @close="selectedFile = null" />
   </section>
 </template>
