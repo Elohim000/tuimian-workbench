@@ -11,7 +11,15 @@ a = Analysis(
         (str(project / "frontend" / "dist"), "frontend_dist"),
         (str(project / "licenses"), "licenses"),
     ],
-    hiddenimports=["webview.platforms.edgechromium"],
+    # pywebview imports its Windows backends dynamically. Keep both the
+    # WebView2 and WinForms paths plus Pythonnet/CLR in the frozen bundle.
+    hiddenimports=[
+        "webview.platforms.edgechromium",
+        "webview.platforms.winforms",
+        "pythonnet",
+        "clr",
+        "clr_loader",
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
