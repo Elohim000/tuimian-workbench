@@ -33,7 +33,13 @@ def normalize_deadline(raw: str | None) -> tuple[str | None, str, bool]:
     return value.isoformat(), clean, struck or value < date.today()
 
 
-def parse_notice_markdown(markdown: str, discipline: str) -> list[dict]:
+def parse_notice_markdown(
+    markdown: str,
+    discipline: str,
+    synced_at: str | None = None,
+    source_provider: str = "github",
+) -> list[dict]:
+    timestamp = synced_at or datetime.now().isoformat(timespec="seconds")
     notices: list[dict] = []
     for line in markdown.splitlines():
         stripped = line.strip()
@@ -64,8 +70,9 @@ def parse_notice_markdown(markdown: str, discipline: str) -> list[dict]:
                 "school": school,
                 "title": title,
                 "source_url": valid_url,
+                "source_provider": source_provider,
                 "is_expired": int(expired),
-                "synced_at": datetime.now().isoformat(timespec="seconds"),
+                "synced_at": timestamp,
             }
         )
     return notices
@@ -173,3 +180,47 @@ def parse_xingke_payload(payload, synced_at: str | None = None) -> list[dict]:
             }
         )
     return notices
+
+
+def _normalized_identity_text(value: str | None) -> str:
+    return re.sub(r"[^\w\u4e00-\u9fff]+", "", str(value or "").casefold())
+
+
+def canonical_notice_identity(notice: Mapping) -> tuple[str, ...]:
+    """Build a stable cross-provider identity for exact de-duplication."""
+    source_url = clean_notice_text(notice.get("source_url"))
+    if source_url:
+        parsed = urlparse(source_url)
+        host = parsed.netloc.casefold().removeprefix("www.")
+        path = parsed.path.rstrip("/") or "/"
+        if host and path:
+            return ("url", parsed.scheme.casefold(), host, path)
+    return (
+        "fields",
+        _normalized_identity_text(notice.get("school")),
+        _normalized_identity_text(notice.get("title")),
+        str(notice.get("deadline") or ""),
+    )
+
+
+def merge_notice_sources(notices: list[dict]) -> list[dict]:
+    """Merge providers while preferring Xingke when the same notice overlaps.
+
+    Records from one provider are kept as-is because one publisher may expose
+    multiple category-specific notices under the same URL. Only cross-provider
+    overlap is removed.
+    """
+    priority = {"xingke": 0, "github": 1}
+    groups: dict[tuple[str, ...], list[dict]] = {}
+    for notice in notices:
+        groups.setdefault(canonical_notice_identity(notice), []).append(notice)
+
+    merged: list[dict] = []
+    for group in groups.values():
+        providers = {notice.get("source_provider") for notice in group}
+        if len(providers) <= 1:
+            merged.extend(group)
+            continue
+        preferred = min(providers, key=lambda provider: priority.get(provider, 99))
+        merged.extend(notice for notice in group if notice.get("source_provider") == preferred)
+    return merged

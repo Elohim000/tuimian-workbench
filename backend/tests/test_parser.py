@@ -1,6 +1,12 @@
 from datetime import date, timedelta
 
-from app.parser import classify_xingke_discipline, normalize_deadline, parse_notice_markdown, parse_xingke_payload
+from app.parser import (
+    classify_xingke_discipline,
+    merge_notice_sources,
+    normalize_deadline,
+    parse_notice_markdown,
+    parse_xingke_payload,
+)
 
 
 def test_parse_three_column_markdown_with_and_without_outer_pipes():
@@ -16,6 +22,41 @@ def test_parse_three_column_markdown_with_and_without_outer_pipes():
     assert result[0]["deadline"] == "2026-08-21"
     assert result[0]["source_url"] == "https://example.com/thu"
     assert result[1]["deadline"] is None
+    assert all(item["source_provider"] == "github" for item in result)
+
+
+def test_merge_notice_sources_prefers_xingke_for_same_published_url():
+    github = {
+        "source_key": "github-key",
+        "school": "测试大学",
+        "title": "测试通知（旧标题）",
+        "deadline": "2026-08-21",
+        "source_url": "https://www.example.edu/notice/1?from=github",
+        "source_provider": "github",
+    }
+    xingke = {
+        **github,
+        "source_key": "xingke-key",
+        "title": "测试通知",
+        "source_url": "https://example.edu/notice/1",
+        "source_provider": "xingke",
+    }
+    result = merge_notice_sources([github, xingke])
+    assert len(result) == 1
+    assert result[0]["source_provider"] == "xingke"
+
+
+def test_merge_notice_sources_keeps_same_provider_category_records():
+    first = {
+        "source_key": "github-a",
+        "school": "测试大学",
+        "title": "理工通知",
+        "deadline": "2026-08-21",
+        "source_url": "https://example.edu/notice/2",
+        "source_provider": "github",
+    }
+    second = {**first, "source_key": "github-b", "title": "理工通知（不同批次）"}
+    assert len(merge_notice_sources([first, second])) == 2
 
 
 def test_strikethrough_deadline_is_expired():

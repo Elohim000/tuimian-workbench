@@ -8,19 +8,19 @@ import { normalizeDate } from '../utils/date'
 const workspace = useWorkspaceStore()
 const dashboard = computed(() => workspace.dashboard)
 const syncState = computed(() => workspace.sync || dashboard.value?.sync)
-const isXingkeSync = computed(() => syncState.value?.source === 'xingke')
+const isCombinedSync = computed(() => syncState.value?.source === 'combined')
 const syncHeadline = computed(() => {
   if (syncState.value?.status === 'failed') return '本次同步未完成'
-  if (isXingkeSync.value && syncState.value?.status === 'success') return '公开通知已更新'
+  if (isCombinedSync.value && syncState.value?.status === 'success') return '公开通知已更新'
   if (dashboard.value?.metrics.notices) return '已有本地通知可用'
   return '等待首次同步'
 })
 const syncMessage = computed(() => {
   if (syncState.value?.status === 'failed') return '网络暂时不可用，本地通知未受影响'
-  if (isXingkeSync.value && syncState.value?.status === 'success') return syncState.value.message || '星刻保研网公开数据已整理至本地'
+  if (isCombinedSync.value && syncState.value?.status === 'success') return syncState.value.message || '双来源公开数据已整理至本地'
   return '同步后可在本地筛选，原文直达发布来源'
 })
-const syncTime = computed(() => isXingkeSync.value ? syncState.value?.created_at?.replace('T', ' ') : null)
+const syncTime = computed(() => isCombinedSync.value ? syncState.value?.created_at?.replace('T', ' ') : null)
 const materialPercent = computed(() => {
   const metrics = dashboard.value?.metrics
   return metrics?.materials_total ? Math.round(metrics.materials_done / metrics.materials_total * 100) : 0
@@ -80,7 +80,7 @@ async function syncNotices() {
       <aside class="dashboard-aside">
         <article class="panel material-progress"><p class="eyebrow">材料进度</p><div class="progress-head"><FolderCheck :size="22" /><strong>{{ materialPercent }}%</strong></div><h3>通用材料完成度</h3><div class="progress-track"><span :style="{ width: `${materialPercent}%` }"></span></div><p>{{ dashboard.metrics.materials_done }} / {{ dashboard.metrics.materials_total }} 项已完成</p><RouterLink to="/materials">检查材料清单 <ArrowRight :size="15" /></RouterLink></article>
         <article class="sync-card" :class="{ 'sync-card--warning': syncState?.status === 'failed' }">
-          <div><Newspaper :size="20" /><span>聚合数据 · 星刻保研网</span></div>
+          <div><Newspaper :size="20" /><span>聚合数据 · 星刻 + GitHub</span></div>
           <strong>{{ syncHeadline }}</strong>
           <p>{{ syncMessage }}</p>
           <small>{{ syncTime || '尚未使用新数据源同步' }} · 仅读取公开数据</small>

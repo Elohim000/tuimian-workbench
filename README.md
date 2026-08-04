@@ -46,7 +46,7 @@
 - 在内置文档工作区预览 PDF、DOCX、表格、文本和图片；
 - 旧版 DOC、XLS 和 ZIP 可继续使用本机默认程序打开或在资源管理器中定位；
 - 备份和恢复 SQLite 数据库及所有上传材料；
-- 通知同步暂时失败时继续使用已经载入的本地数据。
+- 通知同步暂时失败时继续使用已经载入的本地数据；同步时合并两个公开来源并保留原始发布链接。
 
 ## 下载安装
 
@@ -167,7 +167,9 @@ tuimian-workbench/
 
 ## 数据来源
 
-- 推免通知聚合数据：[星刻保研网](https://xingkebaoyan.com/index.html)。应用只读取其公开结构化数据，通知入口保留原始发布链接，不跳转聚合站详情页。
+- [星刻保研网](https://xingkebaoyan.com/index.html)公开结构化数据；
+- [shenyanpai/awesome-summer-camp-2026](https://github.com/shenyanpai/awesome-summer-camp-2026) 的理工、经管、文法、医农四类 Markdown 数据；
+- 每次同步会统一解析两个来源，按原始通知链接或“学校 + 标题 + 截止日期”去重，保留星刻记录作为重叠条目的主记录；任一来源暂时不可用时，另一来源仍可正常更新，失败来源的本地缓存不会被清理。
 - 产品参考：[BlairCode/baoyan_workbench](https://github.com/BlairCode/baoyan_workbench)
 - 霞鹜文楷：[lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai)
 - Noto Sans CJK：[notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)

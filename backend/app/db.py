@@ -187,7 +187,7 @@ def seed_snapshot(conn: sqlite3.Connection) -> None:
     )
 
 
-def upsert_notices(notices: list[dict]) -> int:
+def upsert_notices(notices: list[dict], cleanup_providers: set[str] | None = None) -> int:
     with connect() as conn:
         conn.execute("delete from notices where is_demo = 1")
         for notice in notices:
@@ -212,21 +212,22 @@ def upsert_notices(notices: list[dict]) -> int:
                 """,
                 notice,
             )
-        providers = {notice["source_provider"] for notice in notices}
-        sync_times = {notice["synced_at"] for notice in notices}
-        if providers == {"xingke"} and len(sync_times) == 1:
-            # Drop stale source rows only when they are not part of the user's workflow.
-            # Favorites and applications deliberately keep their historical notice.
-            protected = """
-                and not exists (select 1 from notice_favorites f where f.notice_id = notices.id)
-                and not exists (select 1 from applications a where a.notice_id = notices.id)
-            """
+        # Clean only providers successfully included in this sync. This keeps
+        # the two-source merge resilient when one upstream feed is unavailable.
+        sync_times_by_provider: dict[str, set[str]] = {}
+        for notice in notices:
+            sync_times_by_provider.setdefault(notice["source_provider"], set()).add(notice["synced_at"])
+        cleanup_providers = set(sync_times_by_provider) if cleanup_providers is None else cleanup_providers
+        protected = """
+            and not exists (select 1 from notice_favorites f where f.notice_id = notices.id)
+            and not exists (select 1 from applications a where a.notice_id = notices.id)
+        """
+        for provider, sync_times in sync_times_by_provider.items():
+            if provider not in cleanup_providers or len(sync_times) != 1:
+                continue
             conn.execute(
-                f"delete from notices where source_provider = 'xingke' and synced_at <> ? {protected}",
-                (next(iter(sync_times)),),
-            )
-            conn.execute(
-                f"delete from notices where source_provider in ('github', 'legacy') {protected}"
+                f"delete from notices where source_provider = ? and synced_at <> ? {protected}",
+                (provider, next(iter(sync_times))),
             )
         return len(notices)
 
